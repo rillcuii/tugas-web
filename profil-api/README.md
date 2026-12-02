@@ -25,6 +25,27 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+## Jadwal API dengan PostgreSQL dan Prisma 5
+
+1. Di pgAdmin, buat database `profil_db` dengan owner PostgreSQL yang akan dipakai project.
+2. Salin `.env.example` menjadi `.env`, lalu isi `DATABASE_URL` dengan kredensial PostgreSQL lokal. Jangan commit `.env`.
+3. Buat tabel dan Prisma Client:
+
+   ```bash
+   npm run prisma:migrate -- --name init
+   npm run prisma:generate
+   ```
+
+4. Jalankan API dan buka dokumentasi Swagger:
+
+   ```bash
+   npm run start:dev
+   ```
+
+   Swagger tersedia di `http://localhost:3000/api-docs`. Prisma Studio dapat dibuka dengan `npm run prisma:studio`.
+
+`GET /api/jadwal` menerima `page` (default 1) dan `limit` (default 10, maksimum 100), serta mengembalikan `data` dan `meta`. `GET /api/jadwal/:hari` memfilter jadwal berdasarkan hari. Pasangan hari dan jam harus unik agar tidak terjadi bentrok.
+
 ## Project setup
 
 ```bash

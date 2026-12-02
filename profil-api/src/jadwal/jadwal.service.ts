@@ -1,38 +1,75 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { CreateJadwalDto } from './dto/create-jadwal.dto.js';
-
-export interface Jadwal {
-  hari: string;
-  mataKuliah: string;
-  jam: string;
-}
+import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
 export class JadwalService {
-  private readonly jadwal: Jadwal[] = [
-    { hari: 'Senin', mataKuliah: 'Pemrograman Web', jam: '08.00' },
-    { hari: 'Senin', mataKuliah: 'Basis Data', jam: '10.00' },
-    { hari: 'Rabu', mataKuliah: 'Jaringan Komputer', jam: '13.00' },
-  ];
+  constructor(private readonly prisma: PrismaService) {}
 
-  findAll(): Jadwal[] {
-    return this.jadwal;
+  async findAll(page: number, limit: number) {
+    const skip = (page - 1) * limit;
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.jadwal.findMany({
+        skip,
+        take: limit,
+        orderBy: [{ hari: 'asc' }, { jam: 'asc' }],
+      }),
+      this.prisma.jadwal.count(),
+    ]);
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
-  findByHari(hari: string): Jadwal[] {
-    const hasil = this.jadwal.filter(
-      (item) => item.hari.toLowerCase() === hari.toLowerCase(),
-    );
+  async findByHari(hari: string) {
+    const jadwal = await this.prisma.jadwal.findMany({
+      where: { hari: { equals: hari.trim(), mode: 'insensitive' } },
+      orderBy: { jam: 'asc' },
+    });
 
-    if (hasil.length === 0) {
+    if (jadwal.length === 0) {
       throw new NotFoundException(`Jadwal hari ${hari} tidak ditemukan.`);
     }
 
-    return hasil;
+    return jadwal;
   }
 
-  create(createJadwalDto: CreateJadwalDto): Jadwal {
-    this.jadwal.push(createJadwalDto);
-    return createJadwalDto;
+  async create(createJadwalDto: CreateJadwalDto) {
+    const hari =
+      createJadwalDto.hari.charAt(0).toLocaleUpperCase('id-ID') +
+      createJadwalDto.hari.slice(1).toLocaleLowerCase('id-ID');
+
+    try {
+      return await this.prisma.jadwal.create({
+        data: {
+          hari,
+          mataKuliah: createJadwalDto.mataKuliah,
+          jam: createJadwalDto.jam,
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'Jadwal pada hari dan jam tersebut sudah ada.',
+        );
+      }
+
+      throw error;
+    }
   }
 }

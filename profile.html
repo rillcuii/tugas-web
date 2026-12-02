@@ -142,9 +142,12 @@
                 }
                 return response.json();
             })
-            .then((schedules) => {
+            .then((result) => {
+                if (!Array.isArray(result.data)) {
+                    throw new Error('Format data jadwal tidak valid.');
+                }
                 ReactDOM.createRoot(scheduleBody).render(
-                    <ScheduleRows schedules={schedules} />
+                    <ScheduleRows schedules={result.data} />
                 );
                 scheduleStatus.textContent = '';
             })
